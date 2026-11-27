@@ -65,11 +65,15 @@ class ExtractTests(TestCase):
         doc = extract.parse("<html><body><main><p>one<p>two<ul><li>a<li>b</ul></main><p>after</body></html>")
         self.assertEqual(doc.markdown.split("\n"), ["one", "", "two", "", "- a", "- b"])
 
+    def test_inline_boxes_spaced(self):
+        doc = extract.parse("<main><table><tr><th>Tidy My Mac<span>Cleanup + security</span></th></tr></table></main>")
+        self.assertEqual(doc.markdown, "Tidy My Mac Cleanup + security")
+
     def test_noindex(self):
         self.assertTrue(extract.parse('<html><head><meta name="robots" content="noindex, follow"></head></html>').noindex)
 
     def test_split_by_headings(self):
-        md = "# T\n\nintro " + "x" * 300 + "\n\n## A\n\n" + "a " * 200 + "\n\n## B\n\n" + "b " * 200
+        md = "# T\n\nintro " + "word " * 60 + "\n\n## A\n\n" + "alpha " * 200 + "\n\n## B\n\n" + "beta " * 200
         passages = extract.split(md, max_chars=2400)
         self.assertEqual([p.heading for p in passages], ["T", "A", "B"])
 
@@ -79,6 +83,11 @@ class ExtractTests(TestCase):
         self.assertGreater(len(passages), 3)
         self.assertTrue(all(len(p.text) <= 1000 for p in passages))
         self.assertTrue(all(p.heading == "Long" for p in passages))
+
+    def test_split_drops_noise(self):
+        long = "real words " * 200
+        passages = extract.split("## Gallery\n\n1 / 1\n\n## Text\n\n" + long, max_chars=1000)
+        self.assertFalse(any(p.text.strip() == "1 / 1" for p in passages))
 
     def test_split_merges_small(self):
         passages = extract.split("## A\n\nshort\n\n## B\n\nalso short", max_chars=2400)
@@ -269,6 +278,14 @@ class EndpointTests(TestCase):
 
 
 @override_settings(AGENT_SEARCH={"BASE_URL": "https://example.com"})
+class RenderTests(TestCase):
+    def test_passage_headings_demoted_outside_code(self):
+        from agent_search.views import demote_headings
+
+        text = "## Setup\n\n```\n# a shell comment\n```\n\n### Deeper"
+        self.assertEqual(demote_headings(text), "#### Setup\n\n```\n# a shell comment\n```\n\n##### Deeper")
+
+
 class MiddlewareTests(TestCase):
     def test_tags_injected_once(self):
         r = self.client.get("/page/")

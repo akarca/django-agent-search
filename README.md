@@ -35,7 +35,7 @@ t is the Unix time of the request, v1 the hex HMAC-SHA256 of t, a dot and the ra
 ## Install
 
 ```bash
-pip install git+https://github.com/akarca/django-agent-search.git@v0.1.0
+pip install git+https://github.com/akarca/django-agent-search.git@v0.1.1
 ```
 
 ```python
@@ -60,6 +60,10 @@ urlpatterns = [
     ...
 ]
 ```
+
+If the site has its own full-page cache (a middleware that stores whole responses), leave
+`/.well-known/` out of it. The endpoint has its own result cache, and its answer depends on
+`Accept` and `Accept-Language`.
 
 ```bash
 python manage.py migrate agent_search
@@ -92,7 +96,9 @@ command on one server only.
 
 Matching is word-based and stemmed per language. A passage matches when it shares a word
 with the query, and passages that contain all the words rank first. Passages from pages in
-the caller's `Accept-Language` get a small boost. At most `CHUNKS_PER_PAGE` passages of one
+the caller's `Accept-Language` rank higher; without that header the site's
+`DEFAULT_LANGUAGE` does, so a site with translations answers in its main language unless asked
+otherwise (`lang=` restricts the results to languages). At most `CHUNKS_PER_PAGE` passages of one
 page are returned, and identical passages (such as a call-to-action repeated on every page)
 are returned only once.
 

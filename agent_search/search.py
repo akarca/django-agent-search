@@ -4,7 +4,9 @@ On PostgreSQL each passage is stored with a ``tsvector`` built with the text sea
 configuration of its page's language (``turkish`` for a Turkish page, ``english`` for an
 English one, ``simple`` when PostgreSQL has none), so words are matched by their stem and
 stopwords are ignored. A query matches a passage when it shares at least one word with
-it; passages that contain every word rank higher. Elsewhere (SQLite) a case-insensitive
+it; passages that contain every word rank higher, and higher still when the page's title
+has every word (the page is about the topic), and pages in the preferred language rank
+above their translations. Elsewhere (SQLite) a case-insensitive
 substring match is used, which is good enough for tests and tiny sites.
 """
 
@@ -75,14 +77,18 @@ def search(query, limit=None, languages=None, prefer=None):
     """Return up to ``limit`` Results for ``query``.
 
     ``languages``: only pages in these languages (primary subtags, e.g. ["en", "tr"]).
-    ``prefer``: languages that get a small boost (the caller's Accept-Language).
+    ``prefer``: languages that rank higher (the caller's Accept-Language). Default: the
+    site's DEFAULT_LANGUAGE, so a site with translations answers in its main language
+    unless the caller asks for another one.
     """
     limit = limit or conf.get("MAX_RESULTS")
     words = terms(query)
     if not words:
         return []
     languages = [primary_language(lang) for lang in (languages or []) if lang]
-    prefer = [primary_language(lang) for lang in (prefer or []) if lang]
+    prefer = [primary_language(lang) for lang in (prefer or []) if lang and lang != "*"]
+    if not prefer:
+        prefer = [primary_language(conf.get("DEFAULT_LANGUAGE"))]
     per_page = conf.get("CHUNKS_PER_PAGE")
     if connection.vendor == "postgresql":
         rows = _search_pg(query, words, limit * (per_page + 3), languages, prefer)
@@ -133,7 +139,8 @@ def _search_pg(query, words, n, languages, prefer):
             SELECT p.url, p.title, c.heading, p.lang, c.text, c.text_hash,
                    ts_rank_cd(c.vector, q.orq, 32)
                    + CASE WHEN c.vector @@ q.andq THEN 1 ELSE 0 END
-                   + CASE WHEN {prefer_sql} THEN 0.1 ELSE 0 END AS score
+                   + CASE WHEN to_tsvector('{config}'::regconfig, p.title) @@ q.andq THEN 0.5 ELSE 0 END
+                   + CASE WHEN {prefer_sql} THEN 0.5 ELSE 0 END AS score
             FROM agent_search_chunk c
             JOIN agent_search_page p ON p.id = c.page_id,
                  (SELECT to_tsquery('{config}'::regconfig, %s) AS orq,
@@ -147,7 +154,7 @@ def _search_pg(query, words, n, languages, prefer):
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
         rows = cursor.fetchall()
-    return [(r[0], r[1], r[2], r[3], r[4], r[5], float(r[6]) / 2.1) for r in rows]
+    return [(r[0], r[1], r[2], r[3], r[4], r[5], float(r[6]) / 3.0) for r in rows]
 
 
 def _search_simple(words, n, languages, prefer):
@@ -164,7 +171,8 @@ def _search_simple(words, n, languages, prefer):
             continue
         haystack = f"{page.title} {chunk.heading} {chunk.text}".lower()
         found = sum(1 for w in words if w in haystack)
-        score = found / len(words) + (0.1 if lang in prefer else 0)
-        rows.append((page.url, page.title, chunk.heading, page.lang, chunk.text, chunk.text_hash, score / 1.1))
+        in_title = all(w in page.title.lower() for w in words)
+        score = found / len(words) + (0.5 if in_title else 0) + (0.5 if lang in prefer else 0)
+        rows.append((page.url, page.title, chunk.heading, page.lang, chunk.text, chunk.text_hash, score / 2.0))
     rows.sort(key=lambda r: -r[6])
     return rows[:n]

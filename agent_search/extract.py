@@ -24,6 +24,10 @@ BLOCK = {
     "body", "li", "pre", "hr",
 }
 PARAGRAPH = {"p", "blockquote", "table", "section", "article", "figure", "details", "ul", "ol", "dl"}
+MIN_WORDS = 4
+# Inline elements that sites often style as blocks or badges: a space at their edges keeps
+# "Tidy My Mac<span>Cleanup</span>" from becoming "Tidy My MacCleanup".
+SPACED = {"span", "small", "label", "time", "badge"}
 HEADINGS = {"h1": 1, "h2": 2, "h3": 3, "h4": 4, "h5": 5, "h6": 6}
 
 
@@ -147,6 +151,8 @@ class _Parser(HTMLParser):
                 self.line.append(" | ")
         elif tag == "code" and not self.pre:
             self.line.append("`")
+        elif tag in SPACED and not self.pre:
+            self.line.append(" ")
         elif tag in BLOCK:
             if tag in PARAGRAPH:
                 self._blank()
@@ -184,6 +190,8 @@ class _Parser(HTMLParser):
             self.pre = max(0, self.pre - 1)
         elif tag == "code" and not self.pre:
             self.line.append("`")
+        elif tag in SPACED and not self.pre:
+            self.line.append(" ")
         elif tag in PARAGRAPH:
             self._blank()
         elif tag in BLOCK:
@@ -282,4 +290,8 @@ def split(markdown, max_chars=2400, min_chars=200):
             merged[-1] = Passage(prev.heading, prev.text + "\n\n" + extra)
         else:
             merged.append(p)
+    # Noise such as gallery counters ("1 / 1") or a lone button label: too few words to be
+    # worth a search result. Real short passages were merged into their neighbour above
+    # only when they fit, so drop what is left that has fewer than MIN_WORDS words.
+    merged = [p for p in merged if len(re.findall(r"\w{2,}", p.text)) >= MIN_WORDS or len(merged) == 1]
     return merged

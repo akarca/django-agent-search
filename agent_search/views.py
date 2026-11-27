@@ -12,6 +12,7 @@ pages with their URLs, not a generated answer.
 
 import hashlib
 import json
+import re
 
 from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
@@ -82,6 +83,20 @@ def _endpoint(request):
     return (base or request.build_absolute_uri("/").rstrip("/")) + "/.well-known/search"
 
 
+def demote_headings(text, levels=2):
+    """Push the passage's own headings below the result headings (## n. Title), outside code blocks."""
+    out, fenced = [], False
+    for line in text.split("\n"):
+        if line.startswith("```"):
+            fenced = not fenced
+        elif not fenced:
+            m = re.match(r"^(#{1,6}) ", line)
+            if m:
+                line = "#" * min(6, len(m.group(1)) + levels) + line[len(m.group(1)) :]
+        out.append(line)
+    return "\n".join(out)
+
+
 def render_markdown(query, results, endpoint):
     lines = [f'# Search results for: "{query}"', ""]
     if not results:
@@ -96,7 +111,7 @@ def render_markdown(query, results, endpoint):
         title = r.title or r.url
         if r.heading and r.heading not in title:
             title = f"{title} — {r.heading}"
-        lines += [f"## {i}. {title}", "", f"URL: {r.url}  ", f"Score: {r.score:.3f}" + (f" · Language: {r.lang}" if r.lang else ""), "", r.text, "", "---", ""]
+        lines += [f"## {i}. {title}", "", f"URL: {r.url}  ", f"Score: {r.score:.3f}" + (f" · Language: {r.lang}" if r.lang else ""), "", demote_headings(r.text), "", "---", ""]
     return "\n".join(lines)
 
 
