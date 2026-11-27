@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "django-agent-search"
+dynamic = ["version"]
+description = "Search for agents: a /.well-known/search endpoint and agent discovery tags for your Django site, backed by PostgreSQL full-text search."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["Django>=4.2,<7"]
+keywords = ["django", "search", "ai", "agents", "llm", "well-known", "full-text search"]
+classifiers = [
+    "Framework :: Django",
+    "Programming Language :: Python :: 3",
+    "Topic :: Internet :: WWW/HTTP :: Indexing/Search",
+]
+
+[project.urls]
+Homepage = "https://github.com/akarca/django-agent-search"
+
+[tool.setuptools.dynamic]
+version = {attr = "agent_search.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["agent_search*"]
