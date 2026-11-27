@@ -32,6 +32,15 @@ Score: 0.867 · Language: en
 t is the Unix time of the request, v1 the hex HMAC-SHA256 of t, a dot and the raw body …
 ```
 
+## Used by
+
+- [nameocean.net](https://nameocean.net/): domains, DNS, SSL and app hosting with an API and MCP
+  ([try it](https://nameocean.net/.well-known/search?q=verify+webhook+signatures))
+- [unblockmaster.com](https://www.unblockmaster.com/): VPN
+  ([try it](https://www.unblockmaster.com/.well-known/search?q=kill+switch))
+
+Using it too? Open a pull request and add your site here.
+
 ## Install
 
 ```bash
