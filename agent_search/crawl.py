@@ -171,7 +171,11 @@ def wanted(url, hosts):
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https") or parts.hostname not in hosts:
         return False
-    path = parts.path + ("?" + parts.query if parts.query else "")
+    return wanted_path(parts.path + ("?" + parts.query if parts.query else ""))
+
+
+def wanted_path(path):
+    """Do INCLUDE and EXCLUDE let this path (with its query string) in?"""
     include = conf.get("INCLUDE")
     if include and not any(re.search(rx, path) for rx in include):
         return False

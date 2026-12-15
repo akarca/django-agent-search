@@ -14,6 +14,10 @@ but on your own server, with your own database, and with no Cloudflare in front.
   page the way a visitor sees it. It keeps the main content as Markdown passages and stores
   them in your database. It works with any template engine, any caching and any `i18n`
   setup.
+- **MCP server** at `/mcp` (optional): the same search, one page's text and your `llms.txt` as
+  tools, with a server card at `/.well-known/mcp.json`.
+- **Pages as Markdown** (optional): `Accept: text/markdown` on any page, and a `.md` address
+  for each.
 - **PostgreSQL full-text search** with the stemmer of each page's language (`english`,
   `turkish`, `german`, … and `simple` for the rest). On SQLite it falls back to a substring
   match, for tests and very small sites. It needs no extra services, embeddings or API keys.
@@ -44,7 +48,7 @@ Using it too? Open a pull request and add your site here.
 ## Install
 
 ```bash
-pip install git+https://github.com/akarca/django-agent-search.git@v0.1.1
+pip install git+https://github.com/akarca/django-agent-search.git@v0.2.0
 ```
 
 ```python
@@ -111,6 +115,44 @@ otherwise (`lang=` restricts the results to languages). At most `CHUNKS_PER_PAGE
 page are returned, and identical passages (such as a call-to-action repeated on every page)
 are returned only once.
 
+## MCP server and discovery documents
+
+```python
+# urls.py: at the root, next to agent_search.urls
+path("", include("agent_search.discovery_urls")),
+```
+
+| | |
+|---|---|
+| `/mcp` | MCP over Streamable HTTP: stateless, read-only, no sign-in. Tools: `search_site`, `get_page` (from the index) and `get_site_overview` (your `LLMS_TXT`, when it is in the URLconf). |
+| `/.well-known/mcp.json`, `/.well-known/mcp/server-card.json` | The server card: where the MCP server is and what it offers. |
+| `/.well-known/api-catalog` | RFC 9727: the search, the MCP server and your own `API_CATALOG` entries. |
+| `/.well-known/security.txt` | RFC 9116, with an `Expires` that never lapses. 404 until `SECURITY_CONTACT` is set. |
+
+Many nginx configurations deny dot paths (`location ~ /\.`). A `location ^~ /.well-known/` that
+proxies to Django wins over that rule.
+
+## Pages as Markdown
+
+```python
+MIDDLEWARE = [
+    # above LocaleMiddleware and any full-page cache, below whatever compresses
+    "agent_search.markdown.MarkdownMiddleware",
+    ...,
+]
+```
+
+With `"MARKDOWN": "convert"` (default) each page is also Markdown at its address with `.md` for
+the trailing slash (`/docs/api/` is `/docs/api.md`, `/` is `/index.md`), made from its HTML.
+Pages name it in a `<link rel="alternate" type="text/markdown">` and a `Link` header. Pages that
+are noindex, or that `INCLUDE` / `EXCLUDE` leave out, have none. With `"MARKDOWN": "routes"` the
+Markdown comes from your own views at `<page>index.md`.
+
+Either way, `Accept: text/markdown` on the page's own address answers with the Markdown. A CDN
+that keeps your HTML and does not vary on `Accept` must let those requests through to Django
+(on Bunny: an edge rule on the request header `Accept: *text/markdown*` that sets the cache
+time to 0).
+
 ## What is indexed
 
 - Only URLs listed in the sitemaps, on the sitemaps' own host, filtered by `INCLUDE` and
@@ -147,6 +189,11 @@ All keys go in `AGENT_SEARCH` and all are optional.
 | `CACHE_SECONDS` | `300` | Result cache (Django's default cache) and `Cache-Control`. |
 | `INJECT_META` | `True` | Turn the discovery tags off. |
 | `INSTRUCTIONS` / `DOCUMENTATION` | see `conf.py` | Contents of `agent:instructions` and `agent:documentation`. |
+| `SITE_NAME` / `SITE_DESCRIPTION` | host name / `""` | Who the MCP server speaks for. |
+| `LLMS_TXT` | `"/llms.txt"` | Its path, for `get_site_overview` and the `Link` header. `""` when there is none. |
+| `SECURITY_CONTACT` / `SECURITY_LANGUAGES` | `""` / `"en"` | For `security.txt`: an email address or a URL. |
+| `API_CATALOG` | `[]` | More linkset entries for `/.well-known/api-catalog`. |
+| `MARKDOWN` | `"convert"` | `"convert"` or `"routes"`, see above. |
 
 ## Discovery tags
 

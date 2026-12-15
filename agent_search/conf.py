@@ -41,6 +41,18 @@ DEFAULTS = {
         "Markdown with their URLs (send Accept: application/json for JSON)."
     ),
     "DOCUMENTATION": "https://github.com/akarca/django-agent-search#the-search-api",
+    # MCP server and its cards (agent_search.discovery_urls)
+    "SITE_NAME": "",  # empty: the host name
+    "SITE_DESCRIPTION": "",  # one or two sentences: what the site or product is
+    "LLMS_TXT": "/llms.txt",  # its path, also named in pages' Link header; "" when there is none
+    # /.well-known/security.txt: an email address or URL. Empty: 404.
+    "SECURITY_CONTACT": "",
+    "SECURITY_LANGUAGES": "en",
+    # /.well-known/api-catalog: more linkset entries (RFC 9727), for the site's own APIs
+    "API_CATALOG": [],
+    # MarkdownMiddleware: "convert" (from the HTML, at <page>.md) or "routes" (the site's own
+    # <page>index.md views)
+    "MARKDOWN": "convert",
 }
 
 
