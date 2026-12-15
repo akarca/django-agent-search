@@ -196,7 +196,8 @@ class MarkdownMiddleware:
             self._announce(request, response)
         else:
             self._repeat_alternate(response)
-        if conf.get("LLMS_TXT"):
+        # a site may have named a more specific llms.txt itself
+        if conf.get("LLMS_TXT") and "describedby" not in response.get("Link", ""):
             _add_link(response, f'<{site_url(request, conf.get("LLMS_TXT"))}>; rel="describedby"')
         return response
 

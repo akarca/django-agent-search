@@ -48,7 +48,7 @@ Using it too? Open a pull request and add your site here.
 ## Install
 
 ```bash
-pip install git+https://github.com/akarca/django-agent-search.git@v0.2.0
+pip install git+https://github.com/akarca/django-agent-search.git@v0.2.1
 ```
 
 ```python
